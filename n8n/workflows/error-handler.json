@@ -15,7 +15,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Runs whenever a LendLoop workflow fails after its own retries. Logs a\n// single structured line (easy to grep / ship to a log drain) and, if an\n// alert webhook is configured, the next node posts it there.\nconst { execution, workflow } = $input.first().json;\nconst alert = {\n  level: 'error',\n  source: 'lendloop-n8n',\n  workflow: workflow && workflow.name,\n  executionId: execution && execution.id,\n  url: execution && execution.url,\n  lastNode: execution && execution.lastNodeExecuted,\n  message: execution && execution.error && execution.error.message,\n  at: new Date().toISOString(),\n};\nconsole.error(JSON.stringify(alert));\nreturn [{ json: alert }];\n"
+        "jsCode": "// Runs whenever a LendLoop workflow fails after its own retries. Logs one\n// structured line that a log drain can alert on. In production, add a Slack /\n// email node after this one (see README, \"Production notes\").\nconst { execution, workflow } = $input.first().json;\nconst alert = {\n  level: 'error',\n  source: 'lendloop-n8n',\n  workflow: workflow && workflow.name,\n  executionId: execution && execution.id,\n  url: execution && execution.url,\n  lastNode: execution && execution.lastNodeExecuted,\n  message: execution && execution.error && execution.error.message,\n  at: new Date().toISOString(),\n};\nconsole.error(JSON.stringify(alert));\nreturn [{ json: alert }];\n"
       },
       "id": "c214251a-ad2a-416f-acff-0b168e6cf3c2",
       "name": "Log alert",

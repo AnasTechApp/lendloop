@@ -108,15 +108,29 @@
     },
     {
       "parameters": {
-        "jsCode": "// Sign each write-back. The HTTP node sends `body` as a raw string, so the\n// bytes Convex verifies are exactly the bytes signed here.\nconst crypto = require('crypto');\n\nconst base = ($env.CONVEX_SITE_URL || '').replace(/\\/$/, '');\nconst secret = $env.N8N_TO_CONVEX_SECRET;\nif (!base || !secret) throw new Error('CONVEX_SITE_URL and N8N_TO_CONVEX_SECRET must be set');\n\nconst path = '/n8n/reminders';\nreturn $input.all().map(({ json }) => {\n  const body = JSON.stringify({\n    loanId: json.loanId,\n    reminderDate: json.reminderDate,\n    status: json.status,\n    ...(json.error ? { error: json.error } : {}),\n  });\n  const timestamp = String(Math.floor(Date.now() / 1000));\n  const signature = crypto\n    .createHmac('sha256', secret)\n    .update(`${timestamp}.POST.${path}.${body}`)\n    .digest('hex');\n  return { json: { url: base + path, body, timestamp, signature: 'v1=' + signature } };\n});\n"
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "3393d938-9355-49b3-9e37-bf2a5f0e2597",
+      "name": "Each reminder",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sign one write-back right before it's sent: the loop hands items over one at\n// a time, so a slow run with retries can't push later signatures outside\n// Convex's 5-minute window. The HTTP node sends `body` as a raw string, so the\n// bytes Convex verifies are exactly the bytes signed here.\nconst crypto = require('crypto');\n\nconst base = ($env.CONVEX_SITE_URL || '').replace(/\\/$/, '');\nconst secret = $env.N8N_TO_CONVEX_SECRET;\nif (!base || !secret) throw new Error('CONVEX_SITE_URL and N8N_TO_CONVEX_SECRET must be set');\n\nconst path = '/n8n/reminders';\nreturn $input.all().map(({ json }) => {\n  const body = JSON.stringify({\n    loanId: json.loanId,\n    reminderDate: json.reminderDate,\n    status: json.status,\n    ...(json.error ? { error: json.error } : {}),\n  });\n  const timestamp = String(Math.floor(Date.now() / 1000));\n  const signature = crypto\n    .createHmac('sha256', secret)\n    .update(`${timestamp}.POST.${path}.${body}`)\n    .digest('hex');\n  return { json: { loanId: json.loanId, url: base + path, body, timestamp, signature: 'v1=' + signature } };\n});\n"
       },
       "id": "85563734-0b57-4f1f-ad7b-acd14b428a5a",
       "name": "Sign write-back",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1100,
-        300
+        1320,
+        180
       ]
     },
     {
@@ -149,12 +163,26 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1320,
-        300
+        1540,
+        180
       ],
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 5000
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Every loan has been through the write-back by now. A write-back that still\n// failed after its retries doesn't stop the others; it fails the run here so\n// the error workflow reports it. Convex will list that loan again tomorrow\n// (no delivered reminder recorded for today), which is the safe direction.\nconst results = $input.all();\nconst failed = results.filter(({ json }) => json.error);\nif (failed.length) {\n  const first = failed[0].json.error;\n  const reason = typeof first === 'string' ? first : (first && first.message) || 'unknown error';\n  throw new Error(`${failed.length} of ${results.length} reminder write-backs failed: ${reason}`);\n}\nreturn [{ json: { recorded: results.length } }];\n"
+      },
+      "id": "96be7e80-af11-4b3a-83fe-63f4c5fc835b",
+      "name": "Check write-backs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        420
+      ]
     }
   ],
   "connections": {
@@ -217,7 +245,7 @@
       "main": [
         [
           {
-            "node": "Sign write-back",
+            "node": "Each reminder",
             "type": "main",
             "index": 0
           }
@@ -229,6 +257,35 @@
         [
           {
             "node": "Record reminder in Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Each reminder": {
+      "main": [
+        [
+          {
+            "node": "Check write-backs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sign write-back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record reminder in Convex": {
+      "main": [
+        [
+          {
+            "node": "Each reminder",
             "type": "main",
             "index": 0
           }

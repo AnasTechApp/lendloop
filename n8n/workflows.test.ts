@@ -23,6 +23,7 @@ type Node = {
   parameters: Record<string, unknown>;
   retryOnFail?: boolean;
   maxTries?: number;
+  onError?: string;
 };
 type Workflow = {
   id: string;
@@ -125,6 +126,20 @@ describe("workflow configuration", () => {
     }
   });
 
+  test("a failed write-back doesn't stop the others, but still fails the run", async () => {
+    const wf = workflows["overdue-reminders"];
+    const record = wf.nodes.find((n) => n.name === "Record reminder in Convex");
+    expect(record?.onError).toBe("continueRegularOutput");
+
+    const check = codeOf("overdue-reminders", "Check write-backs");
+    await expect(runCode(check, [{ json: { ok: true } }, { json: { ok: true } }])).resolves.toEqual([
+      { json: { recorded: 2 } },
+    ]);
+    await expect(
+      runCode(check, [{ json: { ok: true } }, { json: { error: { message: "timeout" } } }]),
+    ).rejects.toThrow("1 of 2 reminder write-backs failed: timeout");
+  });
+
   test("calls to Convex retry before giving up", () => {
     const http = workflows["overdue-reminders"].nodes.filter(
       (n) => n.type === "n8n-nodes-base.httpRequest",
@@ -163,12 +178,18 @@ describe("loan event webhook: Verify signature", () => {
     expect(out.json).toEqual({ valid: true, duplicate: false, event });
   });
 
-  test("flags a redelivered event as a duplicate", async () => {
+  test("only treats an event as a duplicate once it was actually sent", async () => {
+    // First attempt verified but then failed before sending: a retry must go through.
     await runCode(js, [await webhookItem()], { env, staticData });
-    const [again] = await runCode(js, [await webhookItem()], {
-      env,
-      staticData,
-    });
+    const [retry] = await runCode(js, [await webhookItem()], { env, staticData });
+    expect(retry.json).toMatchObject({ valid: true, duplicate: false });
+
+    await runCode(
+      codeOf("loan-event-notifications", "Remember event"),
+      [{ json: { delivered: true, eventId: event.eventId } }],
+      { staticData },
+    );
+    const [again] = await runCode(js, [await webhookItem()], { env, staticData });
     expect(again.json).toMatchObject({ valid: true, duplicate: true });
   });
 

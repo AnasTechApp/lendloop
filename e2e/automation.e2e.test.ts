@@ -150,6 +150,41 @@ describe("Convex -> n8n loan notifications", () => {
     const again = await post(CONVEX_TO_N8N_SECRET);
     expect(await again.json()).toEqual({ ok: true, duplicate: true });
   });
+
+  test("an event that failed in n8n is processed again on retry, not acked as a duplicate", async () => {
+    const eventId = `e2e-retry-check-${Date.now()}`;
+    const post = async (type: string) => {
+      const body = JSON.stringify({
+        eventId,
+        type,
+        occurredAt: new Date().toISOString(),
+        recipient: { name: "Bob", email: "bob@example.com" },
+        otherParty: { name: "Alice" },
+        tool: { name: "Wheelbarrow" },
+        loan: { id: "x", startDate: todayUtc(), endDate: todayUtc() },
+      });
+      const { timestamp, signature } = await sign(CONVEX_TO_N8N_SECRET, {
+        method: "POST",
+        path: "/webhook/lendloop-loan-events",
+        body,
+      });
+      return fetch(WEBHOOK, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-LendLoop-Timestamp": timestamp,
+          "X-LendLoop-Signature": signature,
+        },
+        body,
+      });
+    };
+
+    // Compose throws on an unknown type, standing in for any mid-run failure.
+    expect((await post("loan.unknown")).status).toBe(500);
+    const retry = await post("loan.approved");
+    expect(retry.status).toBe(200);
+    expect(await retry.json()).toEqual({ ok: true, eventId });
+  });
 });
 
 describe("n8n -> Convex overdue reminders", () => {
@@ -172,6 +207,32 @@ describe("n8n -> Convex overdue reminders", () => {
         status: "approved",
       }),
     );
+    // A second overdue loan whose reminder can't be sent (no address on file):
+    // its failure is recorded too, and doesn't stop the first one.
+    const noEmailLoanId = await t.run(async (ctx) => {
+      const ghost = await ctx.db.insert("users", {
+        tokenIdentifier: "clerk|ghost",
+        name: "Ghost",
+        email: "",
+        role: "user",
+        trustedLender: false,
+      });
+      const ladder = await ctx.db.insert("tools", {
+        ownerId: alice.userId,
+        name: "Ladder",
+        category: "hand_tools",
+        condition: "good",
+        description: "",
+      });
+      return ctx.db.insert("loans", {
+        toolId: ladder,
+        lenderId: alice.userId,
+        borrowerId: ghost,
+        startDate: addDays(todayUtc(), -3),
+        endDate: addDays(todayUtc(), -1),
+        status: "approved",
+      });
+    });
 
     const run = async () => {
       const { stdout } = await promisify(exec)(
@@ -199,9 +260,16 @@ describe("n8n -> Convex overdue reminders", () => {
       },
     ]);
 
-    // A second run the same day finds nothing to do and adds nothing.
+    const failed = (await events()).filter((e) => e.loanId === noEmailLoanId);
+    expect(failed).toMatchObject([
+      { kind: "overdue_reminder", status: "failed", lastError: "no borrower email" },
+    ]);
+
+    // A second run the same day skips the delivered one and only retries the
+    // failed one, updating its row rather than adding another.
     await run();
     expect(await reminders()).toHaveLength(1);
+    expect((await events()).filter((e) => e.loanId === noEmailLoanId)).toHaveLength(1);
 
     const [loan] = await bob.as.query(api.loans.myRequests, {});
     expect(loan.activity[0]).toMatchObject({

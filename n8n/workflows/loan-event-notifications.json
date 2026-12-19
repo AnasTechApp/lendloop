@@ -23,7 +23,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Verify the HMAC signature Convex puts on every loan event.\n// Scheme (see convex/lib/signing.ts):\n//   hex(HMAC_SHA256(secret, `${timestamp}.POST.${path}.${rawBody}`))\nconst crypto = require('crypto');\n\nconst MAX_SKEW_SECONDS = 300;\nconst SEEN_LIMIT = 500;\n\nconst secret = $env.CONVEX_TO_N8N_SECRET;\nif (!secret) {\n  // Misconfiguration, not a bad request: fail the run so it shows up in the\n  // error workflow and Convex keeps retrying until it's fixed.\n  throw new Error('CONVEX_TO_N8N_SECRET is not set in the n8n environment');\n}\n\nconst item = $input.first();\nconst headers = item.json.headers || {};\nconst timestamp = String(headers['x-lendloop-timestamp'] || '');\nconst signature = String(headers['x-lendloop-signature'] || '');\n\n// The signature covers the exact bytes Convex sent, so verify the raw body\n// rather than the parsed JSON.\nconst raw = item.binary && item.binary.data\n  ? (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8')\n  : JSON.stringify(item.json.body);\n\nfunction reject(reason) {\n  return [{ json: { valid: false, reason } }];\n}\n\nif (!/^\\d+$/.test(timestamp) || !signature.startsWith('v1=')) {\n  return reject('missing or malformed signature headers');\n}\nif (Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp)) > MAX_SKEW_SECONDS) {\n  return reject('timestamp outside allowed window');\n}\n\n// Convex signs the path of the URL it called, which is the path n8n reports\n// for this webhook (production or test URL alike).\n// (The Code node sandbox has no URL global, hence the regex.)\nconst path = String(item.json.webhookUrl).replace(/^[a-z]+:\\/\\/[^/]+/i, '');\nconst expected = crypto\n  .createHmac('sha256', secret)\n  .update(`${timestamp}.POST.${path}.${raw}`)\n  .digest('hex');\nconst provided = signature.slice(3).toLowerCase();\nconst ok =\n  provided.length === expected.length &&\n  crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected));\nif (!ok) return reject('signature mismatch');\n\nlet event;\ntry {\n  event = JSON.parse(raw);\n} catch (e) {\n  return reject('body is not JSON');\n}\n\n// Convex retries on timeouts, so the same event can arrive twice. Remember\n// recent event ids (persisted for active workflows) and skip repeats.\nconst state = $getWorkflowStaticData('global');\nstate.seenEventIds = state.seenEventIds || [];\nconst duplicate = state.seenEventIds.includes(event.eventId);\nif (!duplicate) {\n  state.seenEventIds.push(event.eventId);\n  state.seenEventIds = state.seenEventIds.slice(-SEEN_LIMIT);\n}\n\nreturn [{ json: { valid: true, duplicate, event } }];\n"
+        "jsCode": "// Verify the HMAC signature Convex puts on every loan event.\n// Scheme (see convex/lib/signing.ts):\n//   hex(HMAC_SHA256(secret, `${timestamp}.POST.${path}.${rawBody}`))\nconst crypto = require('crypto');\n\nconst MAX_SKEW_SECONDS = 300;\n\nconst secret = $env.CONVEX_TO_N8N_SECRET;\nif (!secret) {\n  // Misconfiguration, not a bad request: fail the run so it shows up in the\n  // error workflow and Convex keeps retrying until it's fixed.\n  throw new Error('CONVEX_TO_N8N_SECRET is not set in the n8n environment');\n}\n\nconst item = $input.first();\nconst headers = item.json.headers || {};\nconst timestamp = String(headers['x-lendloop-timestamp'] || '');\nconst signature = String(headers['x-lendloop-signature'] || '');\n\n// The signature covers the exact bytes Convex sent, so verify the raw body\n// rather than the parsed JSON.\nconst raw = item.binary && item.binary.data\n  ? (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8')\n  : JSON.stringify(item.json.body);\n\nfunction reject(reason) {\n  return [{ json: { valid: false, reason } }];\n}\n\nif (!/^\\d+$/.test(timestamp) || !signature.startsWith('v1=')) {\n  return reject('missing or malformed signature headers');\n}\nif (Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp)) > MAX_SKEW_SECONDS) {\n  return reject('timestamp outside allowed window');\n}\n\n// Convex signs the path of the URL it called, which is the path n8n reports\n// for this webhook (production or test URL alike).\n// (The Code node sandbox has no URL global, hence the regex.)\nconst path = String(item.json.webhookUrl).replace(/^[a-z]+:\\/\\/[^/]+/i, '');\nconst expected = crypto\n  .createHmac('sha256', secret)\n  .update(`${timestamp}.POST.${path}.${raw}`)\n  .digest('hex');\nconst provided = signature.slice(3).toLowerCase();\nconst ok =\n  provided.length === expected.length &&\n  crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected));\nif (!ok) return reject('signature mismatch');\n\nlet event;\ntry {\n  event = JSON.parse(raw);\n} catch (e) {\n  return reject('body is not JSON');\n}\n\n// Convex retries on timeouts, so the same event can arrive twice. Ids are only\n// recorded once the message has gone out (\"Remember event\"), so a run that\n// failed half way is retried properly instead of being acked as a duplicate.\nconst state = $getWorkflowStaticData('global');\nconst duplicate = (state.seenEventIds || []).includes(event.eventId);\n\nreturn [{ json: { valid: true, duplicate, event } }];\n"
       },
       "id": "864923a6-5a15-469f-bb18-48a743ae541b",
       "name": "Verify signature",
@@ -167,6 +167,19 @@
     },
     {
       "parameters": {
+        "jsCode": "// Record the event as handled now that it has been sent. Kept to the most\n// recent 500 ids; Convex stops retrying an event long before that rolls over.\nconst SEEN_LIMIT = 500;\nconst { eventId } = $input.first().json;\nconst state = $getWorkflowStaticData('global');\nstate.seenEventIds = [...(state.seenEventIds || []), eventId].slice(-SEEN_LIMIT);\nreturn $input.all();\n"
+      },
+      "id": "c2eafe3c-6559-4c2f-89f9-b2856766083a",
+      "name": "Remember event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        300
+      ]
+    },
+    {
+      "parameters": {
         "respondWith": "json",
         "responseBody": "={{ { \"ok\": true, \"eventId\": $json.eventId } }}",
         "options": {
@@ -178,7 +191,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        1320,
+        1540,
         300
       ]
     },
@@ -301,7 +314,7 @@
       "main": [
         [
           {
-            "node": "Ack",
+            "node": "Remember event",
             "type": "main",
             "index": 0
           }
@@ -320,6 +333,17 @@
         [
           {
             "node": "Mark run as failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remember event": {
+      "main": [
+        [
+          {
+            "node": "Ack",
             "type": "main",
             "index": 0
           }
