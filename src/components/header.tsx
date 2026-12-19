@@ -22,13 +22,13 @@ export function Header() {
 
   return (
     <header className="border-b border-stone-200 bg-white">
-      <div className="mx-auto flex h-14 max-w-5xl items-center gap-6 px-4">
-        <Link href="/" className="font-semibold text-brand-700">
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 px-4 sm:h-14 sm:flex-nowrap">
+        <Link href="/" className="py-4 font-semibold text-brand-700 sm:py-0">
           LendLoop
         </Link>
 
         {current.status === "signed-in" && (
-          <nav className="flex gap-1 overflow-x-auto text-sm">
+          <nav className="-mx-2 order-last flex w-full gap-1 overflow-x-auto pb-2 text-sm sm:order-none sm:mx-0 sm:w-auto sm:pb-0">
             {links.map((link) => {
               const active = pathname.startsWith(link.href);
               return (
