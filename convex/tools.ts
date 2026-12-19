@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { requireUser, forbidden, notFound, badRequest, getCurrentUser } from "./lib/auth";
+import { requireUser, requireAdmin, forbidden, notFound, badRequest } from "./lib/auth";
 import { toolCategory, toolCondition, LIMITS } from "./lib/validators";
 import { todayUtc } from "./lib/dates";
 import { enqueueLoanNotification } from "./notifications";
@@ -38,10 +38,12 @@ function cleanText(value: string, field: string, max: number, required = true): 
 export const listPublic = query({
   args: {},
   handler: async (ctx) => {
-    const tools = await ctx.db.query("tools").order("desc").take(MAX_TOOLS);
-    return tools
-      .filter((t) => !t.removedAt)
-      .map((t) => ({ name: t.name, category: t.category }));
+    const tools = await ctx.db
+      .query("tools")
+      .order("desc")
+      .filter((q) => q.eq(q.field("removedAt"), undefined))
+      .take(MAX_TOOLS);
+    return tools.map((t) => ({ name: t.name, category: t.category }));
   },
 });
 
@@ -57,13 +59,16 @@ export const list = query({
           .query("tools")
           .withIndex("by_category", (q) => q.eq("category", category))
           .order("desc")
+          .filter((q) => q.eq(q.field("removedAt"), undefined))
           .take(MAX_TOOLS)
-      : await ctx.db.query("tools").order("desc").take(MAX_TOOLS);
+      : await ctx.db
+          .query("tools")
+          .order("desc")
+          .filter((q) => q.eq(q.field("removedAt"), undefined))
+          .take(MAX_TOOLS);
 
     return Promise.all(
-      tools
-        .filter((t) => !t.removedAt)
-        .map(async (t) => {
+      tools.map(async (t) => {
           const owner = await ctx.db.get("users", t.ownerId);
           const loan = await currentLoan(ctx, t._id, today);
           return {
@@ -78,6 +83,7 @@ export const list = query({
             isMine: t.ownerId === me._id,
             available: !loan,
             availableFrom: loan ? loan.endDate : null,
+            overdue: !!loan && loan.endDate < today,
           };
         }),
     );
@@ -199,13 +205,14 @@ export const remove = mutation({
 export const listForAdmin = query({
   args: {},
   handler: async (ctx) => {
-    const me = await getCurrentUser(ctx);
-    if (!me || me.role !== "admin") forbidden("Admins only.");
-    const tools = await ctx.db.query("tools").order("desc").take(MAX_TOOLS);
+    await requireAdmin(ctx);
+    const tools = await ctx.db
+      .query("tools")
+      .order("desc")
+      .filter((q) => q.eq(q.field("removedAt"), undefined))
+      .take(MAX_TOOLS);
     return Promise.all(
-      tools
-        .filter((t) => !t.removedAt)
-        .map(async (t) => {
+      tools.map(async (t) => {
           const owner = await ctx.db.get("users", t.ownerId);
           return {
             _id: t._id,

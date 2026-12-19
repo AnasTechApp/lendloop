@@ -234,6 +234,80 @@ describe("after approval", () => {
   });
 });
 
+describe("lender changes of plan", () => {
+  test("lender can call off an approved booking until it starts", async () => {
+    const { alice, bob, toolId } = await world();
+    const future = await bob.as.mutation(api.loans.request, {
+      toolId,
+      startDate: day(5),
+      endDate: day(6),
+    });
+    await alice.as.mutation(api.loans.approve, { loanId: future });
+    await alice.as.mutation(api.loans.decline, { loanId: future });
+    const [loan] = await bob.as.query(api.loans.myRequests, {});
+    expect(loan.status).toBe("declined");
+
+    const current = await bob.as.mutation(api.loans.request, {
+      toolId,
+      startDate: day(0),
+      endDate: day(1),
+    });
+    await alice.as.mutation(api.loans.approve, { loanId: current });
+    await expectError(alice.as.mutation(api.loans.decline, { loanId: current }), "BAD_REQUEST");
+  });
+
+  test("a loan can't be marked returned before it starts", async () => {
+    const { alice, bob, toolId } = await world();
+    const loanId = await bob.as.mutation(api.loans.request, {
+      toolId,
+      startDate: day(3),
+      endDate: day(4),
+    });
+    await alice.as.mutation(api.loans.approve, { loanId });
+    await expectError(
+      alice.as.mutation(api.loans.markReturned, { loanId }),
+      "BAD_REQUEST",
+      /hasn't started/,
+    );
+  });
+
+  test("an overdue loan keeps the tool blocked until it's returned", async () => {
+    const { t, alice, bob, cara, toolId } = await world();
+    const overdue = await t.run((ctx) =>
+      ctx.db.insert("loans", {
+        toolId,
+        lenderId: alice.userId,
+        borrowerId: bob.userId,
+        startDate: day(-5),
+        endDate: day(-2),
+        status: "approved",
+      }),
+    );
+    const [listed] = await cara.as.query(api.tools.list, {});
+    expect(listed).toMatchObject({ available: false, overdue: true });
+
+    // Can't ask for it today, but later dates can be requested...
+    await expectError(
+      cara.as.mutation(api.loans.request, { toolId, startDate: day(0), endDate: day(1) }),
+      "BAD_REQUEST",
+      /hasn't come back/,
+    );
+    const later = await cara.as.mutation(api.loans.request, {
+      toolId,
+      startDate: day(2),
+      endDate: day(3),
+    });
+    // ...and only approved once the overdue one is back.
+    await expectError(
+      alice.as.mutation(api.loans.approve, { loanId: later }),
+      "BAD_REQUEST",
+      /Mark that one returned first/,
+    );
+    await alice.as.mutation(api.loans.markReturned, { loanId: overdue });
+    await alice.as.mutation(api.loans.approve, { loanId: later });
+  });
+});
+
 describe("read models", () => {
   test("each user only sees loans they're part of; admin view is admin-only", async () => {
     const { alice, bob, cara, toolId } = await world();

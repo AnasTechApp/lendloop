@@ -21,6 +21,15 @@ async function approvedLoansFor(ctx: QueryCtx, toolId: Id<"tools">) {
     .collect();
 }
 
+/**
+ * The dates an approved loan blocks for new requests. An overdue loan still has
+ * the tool, so it blocks today too; later dates stay requestable because it may
+ * well come back by then (approval is what waits for the actual return).
+ */
+function blocked(loan: Doc<"loans">, today: string) {
+  return { startDate: loan.startDate, endDate: loan.endDate < today ? today : loan.endDate };
+}
+
 async function transition(
   ctx: MutationCtx,
   loan: Doc<"loans">,
@@ -56,9 +65,15 @@ export const request = mutation({
     }
 
     const wanted = { startDate, endDate };
-    const clash = (await approvedLoansFor(ctx, toolId)).find((l) => rangesOverlap(l, wanted));
+    const clash = (await approvedLoansFor(ctx, toolId)).find((l) =>
+      rangesOverlap(blocked(l, today), wanted),
+    );
     if (clash) {
-      badRequest(`Already lent out from ${clash.startDate} to ${clash.endDate}. Try other dates.`);
+      badRequest(
+        clash.endDate < today
+          ? "It's still out on a loan that hasn't come back yet. Try later dates."
+          : `Already lent out from ${clash.startDate} to ${clash.endDate}. Try other dates.`,
+      );
     }
 
     const mine = await ctx.db
@@ -96,13 +111,20 @@ export const approve = mutation({
     const loan = await getLoan(ctx, loanId);
     if (loan.lenderId !== me._id) forbidden("Only the owner can approve this request.");
     if (loan.status !== "requested") badRequest(`This request is already ${loan.status}.`);
-    if (loan.endDate < todayUtc()) badRequest("These dates have already passed. Decline it instead.");
+    const today = todayUtc();
+    if (loan.endDate < today) badRequest("These dates have already passed. Decline it instead.");
 
     const tool = await ctx.db.get("tools", loan.toolId);
     if (!tool || tool.removedAt) badRequest("This listing has been removed.");
 
     // Mutations are serialisable, so this check can't race another approval.
-    const clash = (await approvedLoansFor(ctx, loan.toolId)).find((l) => rangesOverlap(l, loan));
+    const approved = await approvedLoansFor(ctx, loan.toolId);
+    // Until an overdue loan is marked returned we can't know when the tool is
+    // free again, so the owner has to sort that out before promising it on.
+    if (approved.some((l) => l.endDate < today)) {
+      badRequest("It hasn't come back from the last loan yet. Mark that one returned first.");
+    }
+    const clash = approved.find((l) => rangesOverlap(l, loan));
     if (clash) badRequest(`You've already lent it out from ${clash.startDate} to ${clash.endDate}.`);
 
     const now = Date.now();
@@ -127,7 +149,10 @@ export const decline = mutation({
     const me = await requireUser(ctx);
     const loan = await getLoan(ctx, loanId);
     if (loan.lenderId !== me._id) forbidden("Only the owner can decline this request.");
-    if (loan.status !== "requested") badRequest(`This request is already ${loan.status}.`);
+    // An approved booking can still be called off by the owner until it starts.
+    const declinable =
+      loan.status === "requested" || (loan.status === "approved" && loan.startDate > todayUtc());
+    if (!declinable) badRequest(`This request is already ${loan.status}.`);
     await transition(ctx, loan, "declined", { decidedAt: Date.now() });
   },
 });
@@ -153,6 +178,7 @@ export const markReturned = mutation({
     // The lender confirms the return; they're the one who has the tool back.
     if (loan.lenderId !== me._id) forbidden("Only the owner can mark this as returned.");
     if (loan.status !== "approved") badRequest("Only active loans can be marked returned.");
+    if (loan.startDate > todayUtc()) badRequest("This loan hasn't started yet. Cancel the booking instead.");
     await transition(ctx, loan, "returned", { returnedAt: Date.now() });
   },
 });
