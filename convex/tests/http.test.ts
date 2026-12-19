@@ -174,6 +174,32 @@ describe("POST /n8n/reminders", () => {
     });
   });
 
+  test("a loan reminded today drops out of the overdue list until tomorrow", async () => {
+    const { t, ids } = await seed();
+    await signedFetch(
+      t,
+      "POST",
+      "/n8n/reminders",
+      JSON.stringify({ loanId: ids.overdue, reminderDate: todayUtc(), status: "sent" }),
+    );
+    const res = await signedFetch(t, "GET", "/n8n/overdue-loans");
+    expect((await res.json()).loans).toEqual([]);
+  });
+
+  test("a failed reminder is retried on the next run", async () => {
+    const { t, ids } = await seed();
+    await signedFetch(
+      t,
+      "POST",
+      "/n8n/reminders",
+      JSON.stringify({ loanId: ids.overdue, reminderDate: todayUtc(), status: "failed" }),
+    );
+    const res = await signedFetch(t, "GET", "/n8n/overdue-loans");
+    expect((await res.json()).loans.map((l: { loanId: string }) => l.loanId)).toEqual([
+      ids.overdue,
+    ]);
+  });
+
   test("a later success replaces an earlier failure, but not the other way round", async () => {
     const { t, ids } = await seed();
     const post = (status: string) =>

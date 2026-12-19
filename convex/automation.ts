@@ -21,6 +21,14 @@ export const overdueLoans = internalQuery({
 
     const results = [];
     for (const loan of loans) {
+      // If today's reminder already went out (say the workflow was re-run by
+      // hand), don't hand the loan back: that would email the borrower twice.
+      const sentToday = await ctx.db
+        .query("automationEvents")
+        .withIndex("by_key", (q) => q.eq("idempotencyKey", `${loan._id}:${today}`))
+        .unique();
+      if (sentToday?.status === "delivered") continue;
+
       const [borrower, tool] = await Promise.all([
         ctx.db.get("users", loan.borrowerId),
         ctx.db.get("tools", loan.toolId),
