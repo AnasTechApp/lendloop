@@ -136,7 +136,16 @@ export const deliver = internalAction({
   args: { eventId: v.id("automationEvents") },
   handler: async (ctx, { eventId }) => {
     const payload = await ctx.runQuery(internal.notifications.payloadFor, { eventId });
-    if (!payload || payload.status !== "pending") return;
+    if (!payload) {
+      // The loan, tool or a user row is gone; nothing sensible to send.
+      await ctx.runMutation(internal.notifications.recordAttempt, {
+        eventId,
+        outcome: "skipped",
+        error: "loan data no longer available",
+      });
+      return;
+    }
+    if (payload.status !== "pending") return;
 
     const url = process.env.N8N_LOAN_EVENTS_WEBHOOK_URL;
     const secret = process.env.CONVEX_TO_N8N_SECRET;
@@ -149,8 +158,18 @@ export const deliver = internalAction({
       return;
     }
 
+    let pathname: string;
+    try {
+      pathname = new URL(url).pathname;
+    } catch {
+      await ctx.runMutation(internal.notifications.recordAttempt, {
+        eventId,
+        outcome: "skipped",
+        error: "N8N_LOAN_EVENTS_WEBHOOK_URL is not a valid URL",
+      });
+      return;
+    }
     const body = JSON.stringify(payload.body);
-    const { pathname } = new URL(url);
     const { timestamp, signature } = await sign(secret, { method: "POST", path: pathname, body });
 
     let error: string | undefined;

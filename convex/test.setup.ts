@@ -15,7 +15,12 @@ export type T = ReturnType<typeof setup>;
 
 /** Signs a user in (as Clerk would) and runs the same `store` call the app makes. */
 export async function signIn(t: T, name: string, email: string) {
-  const as = t.withIdentity({ name, email, tokenIdentifier: `clerk|${email}` });
+  const as = t.withIdentity({
+    name,
+    email,
+    emailVerified: true,
+    tokenIdentifier: `clerk|${email}`,
+  });
   const userId = await as.mutation(api.users.store, {});
   return { as, userId };
 }

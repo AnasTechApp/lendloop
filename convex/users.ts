@@ -24,7 +24,10 @@ export const store = mutation({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) badRequest("Called users.store without being signed in.");
 
-    const email = (identity.email ?? "").toLowerCase();
+    // Notifications go to this address, so a token without one is a setup
+    // problem (the Clerk "convex" JWT template must include the email claim).
+    const email = (identity.email ?? "").trim().toLowerCase();
+    if (!email) badRequest("Your sign-in token has no email address. Check the Clerk JWT template.");
     const name = identity.name ?? identity.givenName ?? email.split("@")[0] ?? "Neighbour";
 
     const existing = await ctx.db
@@ -43,7 +46,8 @@ export const store = mutation({
       tokenIdentifier: identity.tokenIdentifier,
       name,
       email,
-      role: email && adminEmails().has(email) ? "admin" : "user",
+      // Only a verified address can claim an ADMIN_EMAILS entry.
+      role: identity.emailVerified === true && adminEmails().has(email) ? "admin" : "user",
       trustedLender: false,
     });
   },
