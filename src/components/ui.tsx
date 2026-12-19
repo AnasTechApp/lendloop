@@ -14,13 +14,7 @@ const STATUS_STYLES: Record<LoanStatus, string> = {
   returned: "bg-sky-50 text-sky-800 ring-sky-200",
 };
 
-export function StatusBadge({
-  status,
-  overdue,
-}: {
-  status: LoanStatus;
-  overdue?: boolean;
-}) {
+export function StatusBadge({ status, overdue }: { status: LoanStatus; overdue?: boolean }) {
   if (overdue) {
     return (
       <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 ring-1 ring-red-200">
@@ -37,13 +31,7 @@ export function StatusBadge({
   );
 }
 
-export function PageHeader({
-  title,
-  children,
-}: {
-  title: string;
-  children?: ReactNode;
-}) {
+export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
@@ -78,13 +66,7 @@ export function Loading() {
  * visitors; this covers the moment between Clerk loading and the Convex user
  * row existing, and the admin check.
  */
-export function RequireUser({
-  admin = false,
-  children,
-}: {
-  admin?: boolean;
-  children: ReactNode;
-}) {
+export function RequireUser({ admin = false, children }: { admin?: boolean; children: ReactNode }) {
   const current = useCurrentUser();
   if (current.status === "loading") return <Loading />;
   if (current.status === "error") {
@@ -95,14 +77,11 @@ export function RequireUser({
       <Empty>
         You need to be signed in to see this.{" "}
         <SignInButton mode="modal">
-          <button className="font-medium text-brand-700 underline">
-            Sign in
-          </button>
+          <button className="font-medium text-brand-700 underline">Sign in</button>
         </SignInButton>
       </Empty>
     );
   }
-  if (admin && current.user.role !== "admin")
-    return <Empty>This page is for admins.</Empty>;
+  if (admin && current.user.role !== "admin") return <Empty>This page is for admins.</Empty>;
   return <>{children}</>;
 }

@@ -99,7 +99,11 @@ export const recordAttempt = internalMutation({
     if (!event || event.status !== "pending") return;
 
     if (outcome === "skipped") {
-      await ctx.db.patch("automationEvents", eventId, { status: "skipped", lastError: error, completedAt: Date.now() });
+      await ctx.db.patch("automationEvents", eventId, {
+        status: "skipped",
+        lastError: error,
+        completedAt: Date.now(),
+      });
       return;
     }
 

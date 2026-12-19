@@ -2,12 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@clerk/nextjs";
-import {
-  ConvexReactClient,
-  useConvexAuth,
-  useMutation,
-  useQuery,
-} from "convex/react";
+import { ConvexReactClient, useConvexAuth, useMutation, useQuery } from "convex/react";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../convex/_generated/api";
@@ -15,9 +10,7 @@ import { errorMessage } from "@/lib/use-mutation-state";
 
 const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
 if (!convexUrl) {
-  throw new Error(
-    "NEXT_PUBLIC_CONVEX_URL is not set. Run `npx convex dev` once to create it.",
-  );
+  throw new Error("NEXT_PUBLIC_CONVEX_URL is not set. Run `npx convex dev` once to create it.");
 }
 const convex = new ConvexReactClient(convexUrl);
 
@@ -66,11 +59,7 @@ function CurrentUserProvider({ children }: { children: ReactNode }) {
   else if (!isAuthenticated) value = { status: "signed-out" };
   else value = { status: "signed-in", user: me! };
 
-  return (
-    <CurrentUserContext.Provider value={value}>
-      {children}
-    </CurrentUserContext.Provider>
-  );
+  return <CurrentUserContext.Provider value={value}>{children}</CurrentUserContext.Provider>;
 }
 
 export const useCurrentUser = () => useContext(CurrentUserContext);

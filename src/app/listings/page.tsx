@@ -5,24 +5,10 @@ import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
-import type {
-  ToolCategory,
-  ToolCondition,
-} from "../../../convex/lib/validators";
-import {
-  CATEGORY_LABELS,
-  CONDITION_LABELS,
-  TOOL_CATEGORIES,
-  TOOL_CONDITIONS,
-} from "@/lib/labels";
+import type { ToolCategory, ToolCondition } from "../../../convex/lib/validators";
+import { CATEGORY_LABELS, CONDITION_LABELS, TOOL_CATEGORIES, TOOL_CONDITIONS } from "@/lib/labels";
 import { useMutationState } from "@/lib/use-mutation-state";
-import {
-  Empty,
-  ErrorText,
-  Loading,
-  PageHeader,
-  RequireUser,
-} from "@/components/ui";
+import { Empty, ErrorText, Loading, PageHeader, RequireUser } from "@/components/ui";
 
 type Listing = FunctionReturnType<typeof api.tools.mine>[number];
 type ToolFields = {
@@ -113,8 +99,7 @@ function ListingRow({ tool }: { tool: Listing }) {
           error={update.error}
           onCancel={() => setEditing(false)}
           onSubmit={async (fields) => {
-            if ((await update.run({ toolId: tool._id, ...fields })).ok)
-              setEditing(false);
+            if ((await update.run({ toolId: tool._id, ...fields })).ok) setEditing(false);
           }}
         />
       </li>
@@ -127,8 +112,7 @@ function ListingRow({ tool }: { tool: Listing }) {
         <div>
           <h3 className="font-medium">{tool.name}</h3>
           <p className="text-xs text-stone-500">
-            {CATEGORY_LABELS[tool.category]} ·{" "}
-            {CONDITION_LABELS[tool.condition]} ·{" "}
+            {CATEGORY_LABELS[tool.category]} · {CONDITION_LABELS[tool.condition]} ·{" "}
             {tool.available ? "At home" : "Out on loan"}
             {tool.pendingRequests > 0 && (
               <span className="text-amber-700">
@@ -138,9 +122,7 @@ function ListingRow({ tool }: { tool: Listing }) {
               </span>
             )}
           </p>
-          {tool.description && (
-            <p className="mt-1 text-sm text-stone-700">{tool.description}</p>
-          )}
+          {tool.description && <p className="mt-1 text-sm text-stone-700">{tool.description}</p>}
         </div>
         <div className="flex gap-2">
           <button className="btn-secondary" onClick={() => setEditing(true)}>
@@ -171,10 +153,7 @@ function DeleteButton({ toolId }: { toolId: Id<"tools"> }) {
             >
               Confirm delete
             </button>
-            <button
-              className="btn-secondary"
-              onClick={() => setConfirming(false)}
-            >
+            <button className="btn-secondary" onClick={() => setConfirming(false)}>
               Keep
             </button>
           </>

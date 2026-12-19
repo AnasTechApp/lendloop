@@ -25,11 +25,7 @@ export async function signIn(t: T, name: string, email: string) {
   return { as, userId };
 }
 
-export async function expectError(
-  promise: Promise<unknown>,
-  code: string,
-  message?: RegExp,
-) {
+export async function expectError(promise: Promise<unknown>, code: string, message?: RegExp) {
   const err = await promise.then(
     () => null,
     (e: unknown) => e,

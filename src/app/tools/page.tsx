@@ -13,13 +13,7 @@ import {
   todayUtc,
 } from "@/lib/labels";
 import { useMutationState } from "@/lib/use-mutation-state";
-import {
-  Empty,
-  ErrorText,
-  Loading,
-  PageHeader,
-  RequireUser,
-} from "@/components/ui";
+import { Empty, ErrorText, Loading, PageHeader, RequireUser } from "@/components/ui";
 
 type Tool = FunctionReturnType<typeof api.tools.list>[number];
 
@@ -38,20 +32,12 @@ function Browse() {
   return (
     <>
       <PageHeader title="Browse tools" />
-      <div
-        className="mb-5 flex flex-wrap gap-1.5"
-        role="group"
-        aria-label="Filter by category"
-      >
+      <div className="mb-5 flex flex-wrap gap-1.5" role="group" aria-label="Filter by category">
         <FilterChip active={!category} onClick={() => setCategory(undefined)}>
           All
         </FilterChip>
         {TOOL_CATEGORIES.map((c) => (
-          <FilterChip
-            key={c}
-            active={category === c}
-            onClick={() => setCategory(c)}
-          >
+          <FilterChip key={c} active={category === c} onClick={() => setCategory(c)}>
             {CATEGORY_LABELS[c]}
           </FilterChip>
         ))}
@@ -74,11 +60,7 @@ function Browse() {
   );
 }
 
-function FilterChip(props: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
+function FilterChip(props: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
@@ -104,8 +86,7 @@ function ToolCard({ tool }: { tool: Tool }) {
         <div>
           <h3 className="font-medium">{tool.name}</h3>
           <p className="text-xs text-stone-500">
-            {CATEGORY_LABELS[tool.category]} ·{" "}
-            {CONDITION_LABELS[tool.condition]}
+            {CATEGORY_LABELS[tool.category]} · {CONDITION_LABELS[tool.condition]}
           </p>
         </div>
         {tool.available ? (
@@ -118,9 +99,7 @@ function ToolCard({ tool }: { tool: Tool }) {
           </span>
         )}
       </div>
-      {tool.description && (
-        <p className="text-sm text-stone-700">{tool.description}</p>
-      )}
+      {tool.description && <p className="text-sm text-stone-700">{tool.description}</p>}
       <div className="mt-auto flex items-center justify-between pt-2 text-sm">
         <span className="text-stone-600">
           {tool.isMine ? "Your listing" : `Lent by ${tool.ownerName}`}
@@ -136,20 +115,12 @@ function ToolCard({ tool }: { tool: Tool }) {
           </button>
         )}
       </div>
-      {requesting && (
-        <RequestForm toolId={tool._id} onDone={() => setRequesting(false)} />
-      )}
+      {requesting && <RequestForm toolId={tool._id} onDone={() => setRequesting(false)} />}
     </li>
   );
 }
 
-function RequestForm({
-  toolId,
-  onDone,
-}: {
-  toolId: Tool["_id"];
-  onDone: () => void;
-}) {
+function RequestForm({ toolId, onDone }: { toolId: Tool["_id"]; onDone: () => void }) {
   const request = useMutationState(useMutation(api.loans.request));
   const [startDate, setStart] = useState(todayUtc());
   const [endDate, setEnd] = useState(todayUtc());

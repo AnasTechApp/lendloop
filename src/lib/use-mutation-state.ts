@@ -7,9 +7,7 @@ import { ConvexError } from "convex/values";
 export function errorMessage(err: unknown): string {
   if (err instanceof ConvexError) {
     const data = err.data as { message?: string } | string;
-    return typeof data === "string"
-      ? data
-      : (data.message ?? "Something went wrong.");
+    return typeof data === "string" ? data : (data.message ?? "Something went wrong.");
   }
   return "Something went wrong. Please try again.";
 }
@@ -18,9 +16,7 @@ export function errorMessage(err: unknown): string {
  * Wraps a mutation call with pending/error state so every button and form
  * handles failures the same way.
  */
-export function useMutationState<Args extends unknown[], R>(
-  fn: (...args: Args) => Promise<R>,
-) {
+export function useMutationState<Args extends unknown[], R>(fn: (...args: Args) => Promise<R>) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

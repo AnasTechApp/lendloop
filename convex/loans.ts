@@ -125,7 +125,8 @@ export const approve = mutation({
       badRequest("It hasn't come back from the last loan yet. Mark that one returned first.");
     }
     const clash = approved.find((l) => rangesOverlap(l, loan));
-    if (clash) badRequest(`You've already lent it out from ${clash.startDate} to ${clash.endDate}.`);
+    if (clash)
+      badRequest(`You've already lent it out from ${clash.startDate} to ${clash.endDate}.`);
 
     const now = Date.now();
     await transition(ctx, loan, "approved", { decidedAt: now });
@@ -178,7 +179,8 @@ export const markReturned = mutation({
     // The lender confirms the return; they're the one who has the tool back.
     if (loan.lenderId !== me._id) forbidden("Only the owner can mark this as returned.");
     if (loan.status !== "approved") badRequest("Only active loans can be marked returned.");
-    if (loan.startDate > todayUtc()) badRequest("This loan hasn't started yet. Cancel the booking instead.");
+    if (loan.startDate > todayUtc())
+      badRequest("This loan hasn't started yet. Cancel the booking instead.");
     await transition(ctx, loan, "returned", { returnedAt: Date.now() });
   },
 });

@@ -94,15 +94,8 @@ describe("GET /n8n/overdue-loans", () => {
   });
 
   test.each([
-    [
-      "no signature",
-      async (t: T) => t.fetch("/n8n/overdue-loans", { method: "GET" }),
-    ],
-    [
-      "wrong secret",
-      (t: T) =>
-        signedFetch(t, "GET", "/n8n/overdue-loans", "", { secret: "nope" }),
-    ],
+    ["no signature", async (t: T) => t.fetch("/n8n/overdue-loans", { method: "GET" })],
+    ["wrong secret", (t: T) => signedFetch(t, "GET", "/n8n/overdue-loans", "", { secret: "nope" })],
     [
       "stale timestamp",
       (t: T) =>

@@ -7,13 +7,7 @@ import { api } from "../../../convex/_generated/api";
 import { CATEGORY_LABELS } from "@/lib/labels";
 import { useMutationState } from "@/lib/use-mutation-state";
 import { LoanCard } from "@/components/loan-card";
-import {
-  Empty,
-  ErrorText,
-  Loading,
-  PageHeader,
-  RequireUser,
-} from "@/components/ui";
+import { Empty, ErrorText, Loading, PageHeader, RequireUser } from "@/components/ui";
 
 type Tab = "loans" | "listings" | "users";
 
@@ -30,10 +24,7 @@ function Admin() {
   return (
     <>
       <PageHeader title="Admin">
-        <div
-          className="flex gap-1 rounded-lg bg-stone-200/60 p-1 text-sm"
-          role="tablist"
-        >
+        <div className="flex gap-1 rounded-lg bg-stone-200/60 p-1 text-sm" role="tablist">
           {(["loans", "listings", "users"] as const).map((t) => (
             <button
               key={t}
@@ -94,30 +85,21 @@ function AllListings() {
   );
 }
 
-function ListingRow({
-  tool,
-}: {
-  tool: FunctionReturnType<typeof api.tools.listForAdmin>[number];
-}) {
+function ListingRow({ tool }: { tool: FunctionReturnType<typeof api.tools.listForAdmin>[number] }) {
   const remove = useMutationState(useMutation(api.tools.remove));
   return (
     <tr>
       <td className="px-4 py-2 font-medium">{tool.name}</td>
       <td className="px-4 py-2">{CATEGORY_LABELS[tool.category]}</td>
       <td className="px-4 py-2">
-        {tool.ownerName}{" "}
-        <span className="text-stone-500">{tool.ownerEmail}</span>
+        {tool.ownerName} <span className="text-stone-500">{tool.ownerEmail}</span>
       </td>
       <td className="px-4 py-2 text-right">
         <button
           className="btn-danger"
           disabled={remove.pending}
           onClick={() => {
-            if (
-              confirm(
-                `Remove "${tool.name}"? Open requests for it will be declined.`,
-              )
-            ) {
+            if (confirm(`Remove "${tool.name}"? Open requests for it will be declined.`)) {
               void remove.run({ toolId: tool._id });
             }
           }}
@@ -154,11 +136,7 @@ function Users() {
   );
 }
 
-function UserRow({
-  user,
-}: {
-  user: FunctionReturnType<typeof api.users.listForAdmin>[number];
-}) {
+function UserRow({ user }: { user: FunctionReturnType<typeof api.users.listForAdmin>[number] }) {
   const setTrusted = useMutationState(useMutation(api.users.setTrustedLender));
   return (
     <tr>
@@ -171,13 +149,9 @@ function UserRow({
             type="checkbox"
             checked={user.trustedLender}
             disabled={setTrusted.pending}
-            onChange={(e) =>
-              setTrusted.run({ userId: user._id, trusted: e.target.checked })
-            }
+            onChange={(e) => setTrusted.run({ userId: user._id, trusted: e.target.checked })}
           />
-          <span className="text-stone-600">
-            {user.trustedLender ? "Trusted" : "—"}
-          </span>
+          <span className="text-stone-600">{user.trustedLender ? "Trusted" : "—"}</span>
         </label>
         <ErrorText error={setTrusted.error} />
       </td>

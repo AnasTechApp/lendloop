@@ -1,8 +1,4 @@
-import type {
-  LoanStatus,
-  ToolCategory,
-  ToolCondition,
-} from "../../convex/lib/validators";
+import type { LoanStatus, ToolCategory, ToolCondition } from "../../convex/lib/validators";
 export { TOOL_CATEGORIES, TOOL_CONDITIONS } from "../../convex/lib/validators";
 
 export const CATEGORY_LABELS: Record<ToolCategory, string> = {
@@ -60,7 +56,5 @@ export function formatDay(date: string): string {
 }
 
 export function formatRange(start: string, end: string): string {
-  return start === end
-    ? formatDay(start)
-    : `${formatDay(start)} – ${formatDay(end)}`;
+  return start === end ? formatDay(start) : `${formatDay(start)} – ${formatDay(end)}`;
 }

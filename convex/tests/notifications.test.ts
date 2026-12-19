@@ -51,10 +51,7 @@ describe("loan notifications", () => {
     await t.finishAllScheduledFunctions(vi.runAllTimers);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [
-      string,
-      RequestInit,
-    ];
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(WEBHOOK);
 
     const headers = new Headers(init.headers);

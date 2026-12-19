@@ -122,19 +122,10 @@ describe("approving", () => {
       endDate: day(2),
     });
 
-    await expectError(
-      bob.as.mutation(api.loans.approve, { loanId }),
-      "FORBIDDEN",
-    );
-    await expectError(
-      cara.as.mutation(api.loans.decline, { loanId }),
-      "FORBIDDEN",
-    );
+    await expectError(bob.as.mutation(api.loans.approve, { loanId }), "FORBIDDEN");
+    await expectError(cara.as.mutation(api.loans.decline, { loanId }), "FORBIDDEN");
     await alice.as.mutation(api.loans.approve, { loanId });
-    await expectError(
-      alice.as.mutation(api.loans.approve, { loanId }),
-      "BAD_REQUEST",
-    );
+    await expectError(alice.as.mutation(api.loans.approve, { loanId }), "BAD_REQUEST");
   });
 
   test("declines overlapping requests and blocks new ones for those dates", async () => {
@@ -158,10 +149,7 @@ describe("approving", () => {
     await alice.as.mutation(api.loans.approve, { loanId: bobLoan });
 
     const statuses = Object.fromEntries(
-      (await alice.as.query(api.loans.incoming, {})).map((l) => [
-        l._id,
-        l.status,
-      ]),
+      (await alice.as.query(api.loans.incoming, {})).map((l) => [l._id, l.status]),
     );
     expect(statuses).toEqual({
       [bobLoan]: "approved",
@@ -202,14 +190,8 @@ describe("after approval", () => {
       endDate: day(1),
     });
     await alice.as.mutation(api.loans.approve, { loanId: current });
-    await expectError(
-      bob.as.mutation(api.loans.cancel, { loanId: current }),
-      "BAD_REQUEST",
-    );
-    await expectError(
-      alice.as.mutation(api.loans.cancel, { loanId: current }),
-      "FORBIDDEN",
-    );
+    await expectError(bob.as.mutation(api.loans.cancel, { loanId: current }), "BAD_REQUEST");
+    await expectError(alice.as.mutation(api.loans.cancel, { loanId: current }), "FORBIDDEN");
   });
 
   test("only the lender marks a loan returned, which frees the tool", async () => {
@@ -222,10 +204,7 @@ describe("after approval", () => {
     await alice.as.mutation(api.loans.approve, { loanId });
     expect((await bob.as.query(api.tools.list, {}))[0].available).toBe(false);
 
-    await expectError(
-      bob.as.mutation(api.loans.markReturned, { loanId }),
-      "FORBIDDEN",
-    );
+    await expectError(bob.as.mutation(api.loans.markReturned, { loanId }), "FORBIDDEN");
     await alice.as.mutation(api.loans.markReturned, { loanId });
 
     expect((await bob.as.query(api.tools.list, {}))[0].available).toBe(true);

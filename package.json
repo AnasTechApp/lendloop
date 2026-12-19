@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p convex",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "vitest run --config vitest.e2e.config.mts"
+    "test:e2e": "vitest run --config vitest.e2e.config.mts",
+    "format": "prettier --write ."
   },
   "dependencies": {
     "@clerk/nextjs": "^7.15.3",

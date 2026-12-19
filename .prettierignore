@@ -1,0 +1,4 @@
+convex/_generated
+n8n/workflows/*.json
+package-lock.json
+.next

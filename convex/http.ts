@@ -71,7 +71,10 @@ http.route({
       return json(400, { error: "body must be JSON" });
     }
     if (!parsed.success) {
-      return json(400, { error: "invalid body", issues: parsed.error.issues.map((i) => i.message) });
+      return json(400, {
+        error: "invalid body",
+        issues: parsed.error.issues.map((i) => i.message),
+      });
     }
 
     const result = await ctx.runMutation(internal.automation.recordReminder, parsed.data);

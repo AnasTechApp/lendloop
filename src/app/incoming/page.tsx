@@ -4,13 +4,7 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { useMutationState } from "@/lib/use-mutation-state";
 import { LoanCard, type LoanView } from "@/components/loan-card";
-import {
-  Empty,
-  ErrorText,
-  Loading,
-  PageHeader,
-  RequireUser,
-} from "@/components/ui";
+import { Empty, ErrorText, Loading, PageHeader, RequireUser } from "@/components/ui";
 import { todayUtc } from "@/lib/labels";
 
 export default function IncomingPage() {
@@ -29,9 +23,7 @@ function Incoming() {
   // Things that need the lender's attention first.
   const waiting = loans.filter((l) => l.status === "requested");
   const out = loans.filter((l) => l.status === "approved");
-  const past = loans.filter(
-    (l) => l.status !== "requested" && l.status !== "approved",
-  );
+  const past = loans.filter((l) => l.status !== "requested" && l.status !== "approved");
 
   return (
     <>
@@ -40,16 +32,8 @@ function Incoming() {
         <Empty>No one has asked to borrow your tools yet.</Empty>
       ) : (
         <div className="space-y-8">
-          <Section
-            title="Waiting for you"
-            loans={waiting}
-            empty="Nothing to decide right now."
-          />
-          <Section
-            title="Lent out"
-            loans={out}
-            empty="Nothing is out on loan."
-          />
+          <Section title="Waiting for you" loans={waiting} empty="Nothing to decide right now." />
+          <Section title="Lent out" loans={out} empty="Nothing is out on loan." />
           {past.length > 0 && <Section title="History" loans={past} />}
         </div>
       )}
@@ -57,20 +41,10 @@ function Incoming() {
   );
 }
 
-function Section({
-  title,
-  loans,
-  empty,
-}: {
-  title: string;
-  loans: LoanView[];
-  empty?: string;
-}) {
+function Section({ title, loans, empty }: { title: string; loans: LoanView[]; empty?: string }) {
   return (
     <section>
-      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-stone-500">
-        {title}
-      </h2>
+      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-stone-500">{title}</h2>
       {loans.length === 0 ? (
         <p className="text-sm text-stone-500">{empty}</p>
       ) : (
@@ -101,18 +75,10 @@ function Actions({ loan }: { loan: LoanView }) {
   if (loan.status === "requested") {
     buttons = (
       <>
-        <button
-          className="btn-primary"
-          disabled={pending}
-          onClick={() => approve.run(args)}
-        >
+        <button className="btn-primary" disabled={pending} onClick={() => approve.run(args)}>
           Approve
         </button>
-        <button
-          className="btn-secondary"
-          disabled={pending}
-          onClick={() => decline.run(args)}
-        >
+        <button className="btn-secondary" disabled={pending} onClick={() => decline.run(args)}>
           Decline
         </button>
       </>
@@ -120,21 +86,13 @@ function Actions({ loan }: { loan: LoanView }) {
   } else if (loan.status === "approved" && loan.startDate > todayUtc()) {
     // Not handed over yet: the owner can still call it off.
     buttons = (
-      <button
-        className="btn-secondary"
-        disabled={pending}
-        onClick={() => decline.run(args)}
-      >
+      <button className="btn-secondary" disabled={pending} onClick={() => decline.run(args)}>
         Cancel booking
       </button>
     );
   } else if (loan.status === "approved") {
     buttons = (
-      <button
-        className="btn-secondary"
-        disabled={pending}
-        onClick={() => returned.run(args)}
-      >
+      <button className="btn-secondary" disabled={pending} onClick={() => returned.run(args)}>
         Mark returned
       </button>
     );

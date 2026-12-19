@@ -27,7 +27,8 @@ export const store = mutation({
     // Notifications go to this address, so a token without one is a setup
     // problem (the Clerk "convex" JWT template must include the email claim).
     const email = (identity.email ?? "").trim().toLowerCase();
-    if (!email) badRequest("Your sign-in token has no email address. Check the Clerk JWT template.");
+    if (!email)
+      badRequest("Your sign-in token has no email address. Check the Clerk JWT template.");
     const name = identity.name ?? identity.givenName ?? email.split("@")[0] ?? "Neighbour";
 
     const existing = await ctx.db

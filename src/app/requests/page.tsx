@@ -4,13 +4,7 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { useMutationState } from "@/lib/use-mutation-state";
 import { LoanCard, type LoanView } from "@/components/loan-card";
-import {
-  Empty,
-  ErrorText,
-  Loading,
-  PageHeader,
-  RequireUser,
-} from "@/components/ui";
+import { Empty, ErrorText, Loading, PageHeader, RequireUser } from "@/components/ui";
 import { todayUtc } from "@/lib/labels";
 
 export default function RequestsPage() {
@@ -47,13 +41,11 @@ function MyRequests() {
   );
 }
 
-
 function CancelButton({ loan }: { loan: LoanView }) {
   const cancel = useMutationState(useMutation(api.loans.cancel));
   // Mirrors the server rule; the server has the final say either way.
   const cancellable =
-    loan.status === "requested" ||
-    (loan.status === "approved" && loan.startDate > todayUtc());
+    loan.status === "requested" || (loan.status === "approved" && loan.startDate > todayUtc());
   if (!cancellable) return null;
 
   return (

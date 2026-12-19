@@ -25,9 +25,7 @@ describe("public listing", () => {
     await alice.mutation(api.tools.remove, { toolId: ladderId });
 
     const publicTools = await t.query(api.tools.listPublic, {});
-    expect(publicTools).toEqual([
-      { name: "Cordless drill", category: "power_tools" },
-    ]);
+    expect(publicTools).toEqual([{ name: "Cordless drill", category: "power_tools" }]);
   });
 });
 
@@ -76,10 +74,7 @@ describe("listing ownership", () => {
   test("rejects empty and oversized fields", async () => {
     const t = setup();
     const { as: alice } = await signIn(t, "Alice Khan", "alice@example.com");
-    await expectError(
-      alice.mutation(api.tools.create, { ...drill, name: "   " }),
-      "BAD_REQUEST",
-    );
+    await expectError(alice.mutation(api.tools.create, { ...drill, name: "   " }), "BAD_REQUEST");
     await expectError(
       alice.mutation(api.tools.create, {
         ...drill,
@@ -121,11 +116,7 @@ describe("deleting a listing", () => {
     });
     await alice.mutation(api.loans.approve, { loanId });
 
-    await expectError(
-      alice.mutation(api.tools.remove, { toolId }),
-      "BAD_REQUEST",
-      /out on loan/,
-    );
+    await expectError(alice.mutation(api.tools.remove, { toolId }), "BAD_REQUEST", /out on loan/);
 
     const [tool] = await bob.query(api.tools.list, {});
     expect(tool).toMatchObject({

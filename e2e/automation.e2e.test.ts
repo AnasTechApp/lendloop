@@ -25,12 +25,9 @@ const BRIDGE_PORT = Number(process.env.CONVEX_BRIDGE_PORT ?? 3211);
 // How to run the n8n CLI against the instance under test. The CLI starts its
 // own task broker, so it needs a port the running instance isn't using.
 const N8N_CLI =
-  process.env.N8N_CLI ??
-  "docker compose exec -T -e N8N_RUNNERS_BROKER_PORT=5690 n8n n8n";
-const CONVEX_TO_N8N_SECRET =
-  process.env.CONVEX_TO_N8N_SECRET ?? "local-convex-to-n8n-secret";
-const N8N_TO_CONVEX_SECRET =
-  process.env.N8N_TO_CONVEX_SECRET ?? "local-n8n-to-convex-secret";
+  process.env.N8N_CLI ?? "docker compose exec -T -e N8N_RUNNERS_BROKER_PORT=5690 n8n n8n";
+const CONVEX_TO_N8N_SECRET = process.env.CONVEX_TO_N8N_SECRET ?? "local-convex-to-n8n-secret";
+const N8N_TO_CONVEX_SECRET = process.env.N8N_TO_CONVEX_SECRET ?? "local-n8n-to-convex-secret";
 const WEBHOOK = `${N8N_URL}/webhook/lendloop-loan-events`;
 
 let t: T;
@@ -42,8 +39,7 @@ function startBridge(): Promise<Server> {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(chunk as Buffer);
     const headers = new Headers();
-    for (const [k, v] of Object.entries(req.headers))
-      if (typeof v === "string") headers.set(k, v);
+    for (const [k, v] of Object.entries(req.headers)) if (typeof v === "string") headers.set(k, v);
     const response = await t.fetch(req.url!, {
       method: req.method,
       headers,
@@ -52,15 +48,12 @@ function startBridge(): Promise<Server> {
     res.writeHead(response.status, Object.fromEntries(response.headers));
     res.end(Buffer.from(await response.arrayBuffer()));
   });
-  return new Promise((resolve) =>
-    server.listen(BRIDGE_PORT, "0.0.0.0", () => resolve(server)),
-  );
+  return new Promise((resolve) => server.listen(BRIDGE_PORT, "0.0.0.0", () => resolve(server)));
 }
 
 beforeAll(async () => {
   const health = await fetch(`${N8N_URL}/healthz`).catch(() => null);
-  if (!health?.ok)
-    throw new Error(`n8n isn't reachable at ${N8N_URL}. Start it first.`);
+  if (!health?.ok) throw new Error(`n8n isn't reachable at ${N8N_URL}. Start it first.`);
 
   vi.stubEnv("N8N_LOAN_EVENTS_WEBHOOK_URL", WEBHOOK);
   vi.stubEnv("CONVEX_TO_N8N_SECRET", CONVEX_TO_N8N_SECRET);
@@ -76,9 +69,7 @@ afterAll(async () => {
 
 function cleanEnv(): NodeJS.ProcessEnv {
   return Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([k]) => !/^(VITEST|NODE_ENV$|NODE_OPTIONS$)/.test(k),
-    ),
+    Object.entries(process.env).filter(([k]) => !/^(VITEST|NODE_ENV$|NODE_OPTIONS$)/.test(k)),
   ) as NodeJS.ProcessEnv; // Next's typings mark NODE_ENV as required; it's deliberately absent.
 }
 
@@ -102,9 +93,7 @@ describe("Convex -> n8n loan notifications", () => {
 
     await vi.waitFor(
       async () => {
-        const row = (await events()).find(
-          (e) => e.idempotencyKey === `${loanId}:requested`,
-        );
+        const row = (await events()).find((e) => e.idempotencyKey === `${loanId}:requested`);
         expect(row?.status).toBe("delivered");
       },
       { timeout: 15_000, interval: 250 },
@@ -235,23 +224,18 @@ describe("n8n -> Convex overdue reminders", () => {
     });
 
     const run = async () => {
-      const { stdout } = await promisify(exec)(
-        `${N8N_CLI} execute --id=LendLoopOverdueRem`,
-        {
-          timeout: 120_000,
-          // Don't leak vitest's NODE_ENV=test & co. into the n8n CLI.
-          env: cleanEnv(),
-        },
-      );
+      const { stdout } = await promisify(exec)(`${N8N_CLI} execute --id=LendLoopOverdueRem`, {
+        timeout: 120_000,
+        // Don't leak vitest's NODE_ENV=test & co. into the n8n CLI.
+        env: cleanEnv(),
+      });
       // The CLI exits 0 even when the run fails, so check what it printed.
       expect(stdout, stdout).not.toMatch(/Execution error/);
     };
 
     await run();
     const reminders = async () =>
-      (await events()).filter(
-        (e) => e.loanId === loanId && e.kind === "overdue_reminder",
-      );
+      (await events()).filter((e) => e.loanId === loanId && e.kind === "overdue_reminder");
     expect(await reminders()).toMatchObject([
       {
         detail: todayUtc(),

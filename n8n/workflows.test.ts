@@ -35,10 +35,7 @@ type Workflow = {
 const workflows: Record<string, Workflow> = Object.fromEntries(
   readdirSync(dir)
     .filter((f) => f.endsWith(".json"))
-    .map((f) => [
-      f.replace(".json", ""),
-      JSON.parse(readFileSync(join(dir, f), "utf8")),
-    ]),
+    .map((f) => [f.replace(".json", ""), JSON.parse(readFileSync(join(dir, f), "utf8"))]),
 );
 
 function codeOf(workflow: string, node: string): string {
@@ -94,9 +91,7 @@ const event = {
 };
 
 /** What the Webhook node hands to the next node for a Convex delivery. */
-async function webhookItem(
-  opts: { body?: string; secret?: string; timestamp?: number } = {},
-) {
+async function webhookItem(opts: { body?: string; secret?: string; timestamp?: number } = {}) {
   const body = opts.body ?? JSON.stringify(event);
   const { timestamp, signature } = await sign(opts.secret ?? CONVEX_TO_N8N, {
     method: "POST",
@@ -132,9 +127,9 @@ describe("workflow configuration", () => {
     expect(record?.onError).toBe("continueRegularOutput");
 
     const check = codeOf("overdue-reminders", "Check write-backs");
-    await expect(runCode(check, [{ json: { ok: true } }, { json: { ok: true } }])).resolves.toEqual([
-      { json: { recorded: 2 } },
-    ]);
+    await expect(runCode(check, [{ json: { ok: true } }, { json: { ok: true } }])).resolves.toEqual(
+      [{ json: { recorded: 2 } }],
+    );
     await expect(
       runCode(check, [{ json: { ok: true } }, { json: { error: { message: "timeout" } } }]),
     ).rejects.toThrow("1 of 2 reminder write-backs failed: timeout");
@@ -154,14 +149,10 @@ describe("workflow configuration", () => {
   test("no secrets are stored in the exported JSON", () => {
     for (const file of readdirSync(dir).filter((f) => f.endsWith(".json"))) {
       const text = readFileSync(join(dir, file), "utf8");
-      expect(text, file).not.toMatch(
-        /-----BEGIN|sk_(live|test)_|pk_(live|test)_|Bearer\s+\w/,
-      );
+      expect(text, file).not.toMatch(/-----BEGIN|sk_(live|test)_|pk_(live|test)_|Bearer\s+\w/);
       expect(text, file).not.toMatch(/"credentials"/);
       // Secrets are only ever read from the environment, never assigned a literal.
-      expect(text, file).not.toMatch(
-        /secret\\?["']?\s*[:=]\s*\\?["'][^"'$]{6,}/i,
-      );
+      expect(text, file).not.toMatch(/secret\\?["']?\s*[:=]\s*\\?["'][^"'$]{6,}/i);
       if (/SECRET/.test(text)) expect(text, file).toMatch(/\$env\.\w+_SECRET/);
     }
   });
@@ -195,10 +186,7 @@ describe("loan event webhook: Verify signature", () => {
 
   test.each([
     ["signed with the wrong secret", () => webhookItem({ secret: "wrong" })],
-    [
-      "too old",
-      () => webhookItem({ timestamp: Math.floor(Date.now() / 1000) - 3600 }),
-    ],
+    ["too old", () => webhookItem({ timestamp: Math.floor(Date.now() / 1000) - 3600 })],
     [
       "body changed after signing",
       async () => {
@@ -225,9 +213,9 @@ describe("loan event webhook: Verify signature", () => {
   });
 
   test("fails loudly if the secret isn't configured", async () => {
-    await expect(
-      runCode(js, [await webhookItem()], { env: {} }),
-    ).rejects.toThrow(/CONVEX_TO_N8N_SECRET/);
+    await expect(runCode(js, [await webhookItem()], { env: {} })).rejects.toThrow(
+      /CONVEX_TO_N8N_SECRET/,
+    );
   });
 });
 
@@ -240,20 +228,15 @@ describe("loan event webhook: Compose message", () => {
     "loan.declined",
     "loan.cancelled",
     "loan.returned",
-  ])(
-    "writes a message for %s addressed to the recipient only",
-    async (type) => {
-      const [out] = await runCode(js, [
-        { json: { event: { ...event, type } } },
-      ]);
-      expect(out.json).toMatchObject({
-        to: "bob@example.com",
-        eventId: "k17abc",
-      });
-      expect(out.json.subject).toEqual(expect.any(String));
-      expect(out.json.text).toContain("Hi Bob");
-    },
-  );
+  ])("writes a message for %s addressed to the recipient only", async (type) => {
+    const [out] = await runCode(js, [{ json: { event: { ...event, type } } }]);
+    expect(out.json).toMatchObject({
+      to: "bob@example.com",
+      eventId: "k17abc",
+    });
+    expect(out.json.subject).toEqual(expect.any(String));
+    expect(out.json.text).toContain("Hi Bob");
+  });
 
   test("refuses event types it doesn't know", async () => {
     await expect(
@@ -269,14 +252,10 @@ describe("overdue reminders", () => {
   };
 
   test("the overdue-loans request is signed the way Convex expects", async () => {
-    const [out] = await runCode(
-      codeOf("overdue-reminders", "Sign request"),
-      [{ json: {} }],
-      { env },
-    );
-    expect(out.json.url).toBe(
-      "https://happy-fox-123.convex.site/n8n/overdue-loans",
-    );
+    const [out] = await runCode(codeOf("overdue-reminders", "Sign request"), [{ json: {} }], {
+      env,
+    });
+    expect(out.json.url).toBe("https://happy-fox-123.convex.site/n8n/overdue-loans");
     const check = await verify(N8N_TO_CONVEX, {
       method: "GET",
       path: "/n8n/overdue-loans",
@@ -308,26 +287,15 @@ describe("overdue reminders", () => {
       ],
     };
 
-    const split = await runCode(
-      codeOf("overdue-reminders", "One item per loan"),
-      [{ json: overdue }],
-    );
-    expect(split.map((i) => i.json.reminderDate)).toEqual([
-      "2027-01-20",
-      "2027-01-20",
+    const split = await runCode(codeOf("overdue-reminders", "One item per loan"), [
+      { json: overdue },
     ]);
+    expect(split.map((i) => i.json.reminderDate)).toEqual(["2027-01-20", "2027-01-20"]);
 
-    const reminded = await runCode(
-      codeOf("overdue-reminders", "Send reminder (mock)"),
-      split,
-    );
+    const reminded = await runCode(codeOf("overdue-reminders", "Send reminder (mock)"), split);
     expect(reminded.map((i) => i.json.status)).toEqual(["sent", "failed"]);
 
-    const signed = await runCode(
-      codeOf("overdue-reminders", "Sign write-back"),
-      reminded,
-      { env },
-    );
+    const signed = await runCode(codeOf("overdue-reminders", "Sign write-back"), reminded, { env });
     expect(signed).toHaveLength(2);
     for (const { json } of signed) {
       expect(json.url).toBe("https://happy-fox-123.convex.site/n8n/reminders");

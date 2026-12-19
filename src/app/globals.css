@@ -5,8 +5,7 @@
   --color-brand-100: #dcefe3;
   --color-brand-600: #2f7d4f;
   --color-brand-700: #256641;
-  --font-sans:
-    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 body {

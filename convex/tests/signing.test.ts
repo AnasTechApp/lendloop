@@ -15,9 +15,7 @@ describe("request signing", () => {
       '1700000000.POST./n8n/reminders.{"a":1}',
     );
     expect(signature).toMatch(/^v1=[0-9a-f]{64}$/);
-    expect(signature).toBe(
-      "v1=563e503d893c4d10460562b337c0437d86923419d49cebd67048adaacd6dc835",
-    );
+    expect(signature).toBe("v1=563e503d893c4d10460562b337c0437d86923419d49cebd67048adaacd6dc835");
   });
 
   test("round-trips and rejects tampering", async () => {
@@ -33,9 +31,9 @@ describe("request signing", () => {
     expect(await verify(secret, { ...base, body: '{"a":2}' })).toMatchObject({
       ok: false,
     });
-    expect(
-      await verify(secret, { ...base, path: "/n8n/overdue-loans" }),
-    ).toMatchObject({ ok: false });
+    expect(await verify(secret, { ...base, path: "/n8n/overdue-loans" })).toMatchObject({
+      ok: false,
+    });
     expect(
       await verify(secret, {
         ...base,

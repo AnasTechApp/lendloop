@@ -69,23 +69,23 @@ export const list = query({
 
     return Promise.all(
       tools.map(async (t) => {
-          const owner = await ctx.db.get("users", t.ownerId);
-          const loan = await currentLoan(ctx, t._id, today);
-          return {
-            _id: t._id,
-            name: t.name,
-            category: t.category,
-            condition: t.condition,
-            description: t.description,
-            // First name only; neighbours sort out the handover in person.
-            ownerName: owner?.name.split(" ")[0] ?? "A neighbour",
-            ownerTrusted: owner?.trustedLender ?? false,
-            isMine: t.ownerId === me._id,
-            available: !loan,
-            availableFrom: loan ? loan.endDate : null,
-            overdue: !!loan && loan.endDate < today,
-          };
-        }),
+        const owner = await ctx.db.get("users", t.ownerId);
+        const loan = await currentLoan(ctx, t._id, today);
+        return {
+          _id: t._id,
+          name: t.name,
+          category: t.category,
+          condition: t.condition,
+          description: t.description,
+          // First name only; neighbours sort out the handover in person.
+          ownerName: owner?.name.split(" ")[0] ?? "A neighbour",
+          ownerTrusted: owner?.trustedLender ?? false,
+          isMine: t.ownerId === me._id,
+          available: !loan,
+          availableFrom: loan ? loan.endDate : null,
+          overdue: !!loan && loan.endDate < today,
+        };
+      }),
     );
   },
 });
@@ -213,15 +213,15 @@ export const listForAdmin = query({
       .take(MAX_TOOLS);
     return Promise.all(
       tools.map(async (t) => {
-          const owner = await ctx.db.get("users", t.ownerId);
-          return {
-            _id: t._id,
-            name: t.name,
-            category: t.category,
-            ownerName: owner?.name ?? "Unknown",
-            ownerEmail: owner?.email ?? "",
-          };
-        }),
+        const owner = await ctx.db.get("users", t.ownerId);
+        return {
+          _id: t._id,
+          name: t.name,
+          category: t.category,
+          ownerName: owner?.name ?? "Unknown",
+          ownerEmail: owner?.email ?? "",
+        };
+      }),
     );
   },
 });

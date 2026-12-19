@@ -38,8 +38,7 @@ export function LoanCard({
             {loan.overdue && (
               <span className="text-red-700">
                 {" "}
-                · {loan.daysOverdue} {loan.daysOverdue === 1 ? "day" : "days"}{" "}
-                late
+                · {loan.daysOverdue} {loan.daysOverdue === 1 ? "day" : "days"} late
               </span>
             )}
           </p>
@@ -58,9 +57,7 @@ export function LoanCard({
 
 function describe(item: LoanView["activity"][number]): string {
   if (item.kind === "overdue_reminder") {
-    return item.status === "delivered"
-      ? "Overdue reminder sent"
-      : "Overdue reminder failed";
+    return item.status === "delivered" ? "Overdue reminder sent" : "Overdue reminder failed";
   }
   const what = `${STATUS_LABELS[item.detail as LoanStatus] ?? item.detail} notification`;
   switch (item.status) {
