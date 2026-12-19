@@ -20,7 +20,7 @@ export function LoanCard({
 }) {
   const counterpart =
     perspective === "borrower"
-      ? `from ${loan.lender.name}${loan.lender.trusted ? " ✓" : ""}`
+      ? `from ${loan.lender.name}${loan.lender.trusted ? " (trusted lender)" : ""}`
       : perspective === "lender"
         ? `for ${loan.borrower.name}`
         : `${loan.borrower.name} ← ${loan.lender.name}`;

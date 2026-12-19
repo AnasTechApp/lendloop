@@ -42,6 +42,12 @@ export function timeAgo(ms: number, now = Date.now()): string {
 }
 
 /** "12 Mar" for this year, "12 Mar 2027" otherwise. Dates are YYYY-MM-DD. */
+/**
+ * Today as YYYY-MM-DD in UTC. The backend checks dates against UTC, so the UI
+ * has to use the same day or it would offer dates the server then rejects.
+ */
+export const todayUtc = () => new Date().toISOString().slice(0, 10);
+
 export function formatDay(date: string): string {
   const d = new Date(`${date}T00:00:00Z`);
   const sameYear = d.getUTCFullYear() === new Date().getUTCFullYear();

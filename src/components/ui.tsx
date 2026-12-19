@@ -87,6 +87,9 @@ export function RequireUser({
 }) {
   const current = useCurrentUser();
   if (current.status === "loading") return <Loading />;
+  if (current.status === "error") {
+    return <Empty>We couldn&apos;t load your account: {current.message}</Empty>;
+  }
   if (current.status === "signed-out") {
     return (
       <Empty>

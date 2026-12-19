@@ -11,6 +11,7 @@ import {
   PageHeader,
   RequireUser,
 } from "@/components/ui";
+import { todayUtc } from "@/lib/labels";
 
 export default function IncomingPage() {
   return (
@@ -115,6 +116,17 @@ function Actions({ loan }: { loan: LoanView }) {
           Decline
         </button>
       </>
+    );
+  } else if (loan.status === "approved" && loan.startDate > todayUtc()) {
+    // Not handed over yet: the owner can still call it off.
+    buttons = (
+      <button
+        className="btn-secondary"
+        disabled={pending}
+        onClick={() => decline.run(args)}
+      >
+        Cancel booking
+      </button>
     );
   } else if (loan.status === "approved") {
     buttons = (

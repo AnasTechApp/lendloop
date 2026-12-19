@@ -11,6 +11,7 @@ import {
   PageHeader,
   RequireUser,
 } from "@/components/ui";
+import { todayUtc } from "@/lib/labels";
 
 export default function RequestsPage() {
   return (
@@ -46,7 +47,6 @@ function MyRequests() {
   );
 }
 
-const todayUtc = () => new Date().toISOString().slice(0, 10);
 
 function CancelButton({ loan }: { loan: LoanView }) {
   const cancel = useMutationState(useMutation(api.loans.cancel));

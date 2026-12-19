@@ -10,6 +10,7 @@ import {
   CONDITION_LABELS,
   TOOL_CATEGORIES,
   formatDay,
+  todayUtc,
 } from "@/lib/labels";
 import { useMutationState } from "@/lib/use-mutation-state";
 import {
@@ -59,7 +60,9 @@ function Browse() {
       {tools === undefined ? (
         <Loading />
       ) : tools.length === 0 ? (
-        <Empty>No tools in this category yet.</Empty>
+        <Empty>
+          {category ? "No tools in this category yet." : "Nothing has been listed yet."}
+        </Empty>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {tools.map((tool) => (
@@ -109,8 +112,9 @@ function ToolCard({ tool }: { tool: Tool }) {
           <span className="text-xs font-medium text-brand-700">Available</span>
         ) : (
           <span className="text-xs text-stone-500">
-            Out until{" "}
-            {tool.availableFrom ? formatDay(tool.availableFrom) : "returned"}
+            {tool.overdue || !tool.availableFrom
+              ? "Out on loan"
+              : `Out until ${formatDay(tool.availableFrom)}`}
           </span>
         )}
       </div>
@@ -139,8 +143,6 @@ function ToolCard({ tool }: { tool: Tool }) {
   );
 }
 
-const isoToday = () => new Date().toISOString().slice(0, 10);
-
 function RequestForm({
   toolId,
   onDone,
@@ -149,8 +151,8 @@ function RequestForm({
   onDone: () => void;
 }) {
   const request = useMutationState(useMutation(api.loans.request));
-  const [startDate, setStart] = useState(isoToday());
-  const [endDate, setEnd] = useState(isoToday());
+  const [startDate, setStart] = useState(todayUtc());
+  const [endDate, setEnd] = useState(todayUtc());
   const [message, setMessage] = useState("");
   const [sent, setSent] = useState(false);
 
@@ -183,7 +185,7 @@ function RequestForm({
             type="date"
             className="input"
             required
-            min={isoToday()}
+            min={todayUtc()}
             value={startDate}
             onChange={(e) => {
               setStart(e.target.value);

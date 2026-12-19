@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@clerk/nextjs";
 import {
   ConvexReactClient,
@@ -11,6 +11,7 @@ import {
 import { ConvexProviderWithClerk } from "convex/react-clerk";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../convex/_generated/api";
+import { errorMessage } from "@/lib/use-mutation-state";
 
 const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
 if (!convexUrl) {
@@ -32,6 +33,7 @@ type Me = NonNullable<FunctionReturnType<typeof api.users.me>>;
 type CurrentUser =
   | { status: "loading" }
   | { status: "signed-out" }
+  | { status: "error"; message: string }
   | { status: "signed-in"; user: Me };
 
 const CurrentUserContext = createContext<CurrentUser>({ status: "loading" });
@@ -45,14 +47,22 @@ function CurrentUserProvider({ children }: { children: ReactNode }) {
   const store = useMutation(api.users.store);
   // `me` is reactive: it returns null until `store` has created the row, then updates.
   const me = useQuery(api.users.me, isAuthenticated ? {} : "skip");
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isAuthenticated) return;
-    store({}).catch((err) => console.error("Failed to sync user", err));
+    store({}).then(
+      () => setSyncError(null),
+      (err) => {
+        console.error("Failed to sync user", err);
+        setSyncError(errorMessage(err));
+      },
+    );
   }, [isAuthenticated, store]);
 
   let value: CurrentUser;
-  if (isLoading || (isAuthenticated && !me)) value = { status: "loading" };
+  if (isAuthenticated && !me && syncError) value = { status: "error", message: syncError };
+  else if (isLoading || (isAuthenticated && !me)) value = { status: "loading" };
   else if (!isAuthenticated) value = { status: "signed-out" };
   else value = { status: "signed-in", user: me! };
 
