@@ -1,0 +1,42 @@
+# Local n8n for LendLoop. Secrets come from .env (see .env.example); nothing
+# secret lives in this file or in the exported workflow JSON.
+#
+#   cp .env.example .env    # then fill it in
+#   docker compose up -d
+#   open http://localhost:5678
+services:
+  n8n:
+    # Pinned to the version the workflows were built and tested against.
+    image: docker.n8n.io/n8nio/n8n:2.35.7
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    entrypoint: ["/bin/sh", "/bootstrap.sh"]
+    environment:
+      GENERIC_TIMEZONE: ${GENERIC_TIMEZONE:-UTC}
+      TZ: ${GENERIC_TIMEZONE:-UTC}
+      N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-http://localhost:5678/}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?set N8N_ENCRYPTION_KEY in .env}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_RUNNERS_TASK_TIMEOUT: "60"
+      # The Code nodes read the two shared secrets from the environment and
+      # use node:crypto for HMAC; both have to be allowed explicitly.
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      CONVEX_SITE_URL: ${CONVEX_SITE_URL:?set CONVEX_SITE_URL in .env}
+      CONVEX_TO_N8N_SECRET: ${CONVEX_TO_N8N_SECRET:?set CONVEX_TO_N8N_SECRET in .env}
+      N8N_TO_CONVEX_SECRET: ${N8N_TO_CONVEX_SECRET:?set N8N_TO_CONVEX_SECRET in .env}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n/workflows:/workflows:ro
+      - ./n8n/bootstrap.sh:/bootstrap.sh:ro
+    extra_hosts:
+      # Lets the e2e test's local Convex bridge be reached as host.docker.internal.
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:5678/healthz || exit 1"]
+      interval: 10s
+      retries: 6
+
+volumes:
+  n8n_data:

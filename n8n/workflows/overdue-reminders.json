@@ -1,0 +1,248 @@
+{
+  "id": "LendLoopOverdueRem",
+  "name": "LendLoop – Overdue reminders",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      },
+      "id": "9c7f2b07-72a0-441d-b3d0-d6d631ab8d25",
+      "name": "Every day at 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "70bec254-53cc-4aca-9cbb-5048cf99444d",
+      "name": "Run on demand",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sign the request for Convex's overdue-loans endpoint (scheme in\n// convex/lib/signing.ts). The secret comes from the environment, never from\n// this workflow's JSON.\nconst crypto = require('crypto');\n\nconst base = ($env.CONVEX_SITE_URL || '').replace(/\\/$/, '');\nconst secret = $env.N8N_TO_CONVEX_SECRET;\nif (!base || !secret) throw new Error('CONVEX_SITE_URL and N8N_TO_CONVEX_SECRET must be set');\n\nconst path = '/n8n/overdue-loans';\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst signature = crypto\n  .createHmac('sha256', secret)\n  .update(`${timestamp}.GET.${path}.`)\n  .digest('hex');\n\nreturn [{ json: { url: base + path, timestamp, signature: 'v1=' + signature } }];\n"
+      },
+      "id": "91a07aba-4560-497e-bb43-36c0aa2e204f",
+      "name": "Sign request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "260ed478-5892-419a-86c5-28c58454183c",
+      "name": "Fetch overdue loans",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// One item per overdue loan. `date` is Convex's idea of today and becomes the\n// reminder's idempotency key, so a re-run on the same day can't double-count.\nconst { date, loans } = $input.first().json;\nreturn loans.map((loan) => ({ json: { ...loan, reminderDate: date } }));\n"
+      },
+      "id": "30718b3c-3d42-42d7-bf42-e47f2c5103d1",
+      "name": "One item per loan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Mock reminder channel. A failure here is recorded against the loan rather\n// than failing the whole run, so one bad address doesn't block the others.\nreturn $input.all().map(({ json: loan }) => {\n  try {\n    if (!loan.borrower || !loan.borrower.email) throw new Error('no borrower email');\n    const days = loan.daysOverdue === 1 ? '1 day' : `${loan.daysOverdue} days`;\n    console.log(\n      `[lendloop] remind ${loan.borrower.email}: the ${loan.tool.name} was due back ${days} ago`,\n    );\n    return { json: { loanId: loan.loanId, reminderDate: loan.reminderDate, status: 'sent' } };\n  } catch (e) {\n    return {\n      json: {\n        loanId: loan.loanId,\n        reminderDate: loan.reminderDate,\n        status: 'failed',\n        error: String(e.message || e).slice(0, 500),\n      },\n    };\n  }\n});\n"
+      },
+      "id": "69fd79ad-7924-4126-87d2-834d3302dd64",
+      "name": "Send reminder (mock)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sign each write-back. The HTTP node sends `body` as a raw string, so the\n// bytes Convex verifies are exactly the bytes signed here.\nconst crypto = require('crypto');\n\nconst base = ($env.CONVEX_SITE_URL || '').replace(/\\/$/, '');\nconst secret = $env.N8N_TO_CONVEX_SECRET;\nif (!base || !secret) throw new Error('CONVEX_SITE_URL and N8N_TO_CONVEX_SECRET must be set');\n\nconst path = '/n8n/reminders';\nreturn $input.all().map(({ json }) => {\n  const body = JSON.stringify({\n    loanId: json.loanId,\n    reminderDate: json.reminderDate,\n    status: json.status,\n    ...(json.error ? { error: json.error } : {}),\n  });\n  const timestamp = String(Math.floor(Date.now() / 1000));\n  const signature = crypto\n    .createHmac('sha256', secret)\n    .update(`${timestamp}.POST.${path}.${body}`)\n    .digest('hex');\n  return { json: { url: base + path, body, timestamp, signature: 'v1=' + signature } };\n});\n"
+      },
+      "id": "85563734-0b57-4f1f-ad7b-acd14b428a5a",
+      "name": "Sign write-back",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "286d22d0-42f8-4339-8d49-7575548f6e6c",
+      "name": "Record reminder in Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Every day at 09:00": {
+      "main": [
+        [
+          {
+            "node": "Sign request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run on demand": {
+      "main": [
+        [
+          {
+            "node": "Sign request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign request": {
+      "main": [
+        [
+          {
+            "node": "Fetch overdue loans",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch overdue loans": {
+      "main": [
+        [
+          {
+            "node": "One item per loan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per loan": {
+      "main": [
+        [
+          {
+            "node": "Send reminder (mock)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send reminder (mock)": {
+      "main": [
+        [
+          {
+            "node": "Sign write-back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign write-back": {
+      "main": [
+        [
+          {
+            "node": "Record reminder in Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "LendLoopErrorHdlr",
+    "saveDataErrorExecution": "all"
+  },
+  "pinData": {},
+  "active": false,
+  "staticData": null,
+  "tags": []
+}
